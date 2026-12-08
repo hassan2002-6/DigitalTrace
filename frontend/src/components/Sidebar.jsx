@@ -4,6 +4,7 @@ import {
     History,
     ChartNoAxesCombined,
     Upload,
+    Compass,
     Settings,
     ShieldCheck
 } from 'lucide-react';
@@ -30,6 +31,11 @@ const menuItems = [
         name: 'Upload Data',
         path: '/upload',
         icon: Upload
+    },
+    {
+        name: 'Import Guide',
+        path: '/import-history',
+        icon: Compass
     },
     {
         name: 'Settings',

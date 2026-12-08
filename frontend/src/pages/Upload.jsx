@@ -12,6 +12,7 @@ import {
 
 import api from '../services/api';
 import { getUploadedFiles } from '../services/historyService';
+import { Link } from 'react-router-dom';
 
 function Upload() {
     const [selectedFile, setSelectedFile] = useState(null);
@@ -187,12 +188,18 @@ function Upload() {
                     to begin analyzing your browsing activity.
                 </p>
 
+                <Link className="guide-link" to="/import-history">
+                    <ShieldCheck size={17} />
+                    Need help getting your history? Open the guided import
+                </Link>
+
                 <div className="upload-format">
                     <h3>Required columns</h3>
 
                     <p>
-                        <code>URL</code>, <code>Title</code> and{' '}
-                        <code>Visit Time</code>. Common header variants such as{' '}
+                        <code>URL</code> and <code>Visit Time</code> are required;
+                        <code>Title</code> and <code>Visit Count</code> are optional.
+                        Common header variants such as{' '}
                         <code>Website URL</code>, <code>Page Title</code> and{' '}
                         <code>Last Visit Time</code> are recognized automatically,
                         along with ISO, US (MM/DD/YYYY) and Chromium timestamp

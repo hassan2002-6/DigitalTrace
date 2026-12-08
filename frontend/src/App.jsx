@@ -15,6 +15,7 @@ import Dashboard from './pages/Dashboard';
 import Analytics from './pages/Analytics';
 import HistoryPage from './pages/History';
 import Upload from './pages/Upload';
+import ImportHistory from './pages/ImportHistory';
 import Settings from './pages/Settings';
 
 function App() {
@@ -50,6 +51,7 @@ function App() {
                         <Route path="/analytics" element={<Analytics />} />
                         <Route path="/history" element={<HistoryPage />} />
                         <Route path="/upload" element={<Upload />} />
+                        <Route path="/import-history" element={<ImportHistory />} />
                         <Route
                             path="/settings"
                             element={
