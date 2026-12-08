@@ -50,6 +50,11 @@ const COLUMN_ALIASES = {
         'name',
         'description'
     ],
+    date: [
+        'date',
+        'visitdate',
+        'historydate'
+    ],
     time: [
         'time',
         'visittime',
@@ -58,7 +63,6 @@ const COLUMN_ALIASES = {
         'lastvisited',
         'visitdatetime',
         'datetime',
-        'date',
         'visitedat'
     ],
     visitCount: [
@@ -106,7 +110,8 @@ function detectColumns(headers) {
     return {
         url: pick(COLUMN_ALIASES.url),
         title: pick(COLUMN_ALIASES.title),
-        time: pick(COLUMN_ALIASES.time),
+        date: pick(COLUMN_ALIASES.date),
+        time: pick(COLUMN_ALIASES.time) || pick(COLUMN_ALIASES.date),
         visitCount: pick(COLUMN_ALIASES.visitCount)
     };
 }
@@ -383,6 +388,13 @@ async function parseHistoryCsv(buffer) {
         const url = readCell(row, columns.url);
         const title = readCell(row, columns.title);
         const rawTime = readCell(row, columns.time);
+        const rawDate = columns.date && columns.date !== columns.time
+            ? readCell(row, columns.date)
+            : '';
+
+        const rawTimestamp = rawDate
+            ? `${rawDate} ${rawTime}`
+            : rawTime;
 
         if (!url) {
             errors.push(`Row ${rowNumber}: missing URL.`);
@@ -399,15 +411,15 @@ async function parseHistoryCsv(buffer) {
             return;
         }
 
-        if (!rawTime) {
-            errors.push(`Row ${rowNumber}: missing visit time.`);
+        if (!rawTimestamp.trim()) {
+            errors.push(`Row ${rowNumber}: missing visit date/time.`);
             return;
         }
 
-        const parsedTime = parseTimestamp(rawTime);
+        const parsedTime = parseTimestamp(rawTimestamp);
 
         if (!parsedTime) {
-            errors.push(`Row ${rowNumber}: unrecognized visit time "${rawTime}".`);
+            errors.push(`Row ${rowNumber}: unrecognized visit time "${rawTimestamp}".`);
             return;
         }
 

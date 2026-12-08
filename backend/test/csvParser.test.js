@@ -143,3 +143,17 @@ test('rejects a header-only file', async () => {
         /no data rows/
     );
 });
+
+test('parses browser history CSV with separate date and time columns and extra fields', async () => {
+    const result = await parseHistoryCsv(toBuffer(
+        'order,id,date,time,title,url,visitCount,typedCount,transition\n' +
+        '1,34024,12/08/2026,22:32:35,Thank You,https://example.com/,1,0,link\n'
+    ));
+
+    assert.equal(result.rowCount, 1);
+    assert.equal(result.records[0].websiteUrl, 'https://example.com/');
+    assert.equal(result.records[0].pageTitle, 'Thank You');
+    assert.equal(result.records[0].visitTime, '2026-12-08 22:32:35');
+    assert.equal(result.records[0].visitCount, 1);
+});
+
