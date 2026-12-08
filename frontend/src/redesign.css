@@ -476,6 +476,22 @@
     color: #5B6B82;
 }
 
+#login-email:autofill,
+#login-password:autofill,
+#login-email:-webkit-autofill,
+#login-email:-webkit-autofill:hover,
+#login-email:-webkit-autofill:focus,
+#login-email:-webkit-autofill:active,
+#login-password:-webkit-autofill,
+#login-password:-webkit-autofill:hover,
+#login-password:-webkit-autofill:focus,
+#login-password:-webkit-autofill:active {
+    background-color: #111C30;
+    -webkit-box-shadow: 0 0 0 1000px #111C30 inset;
+    -webkit-text-fill-color: #F8FAFC;
+    caret-color: #F8FAFC;
+}
+
 .input-action {
     display: inline-flex;
     align-items: center;
@@ -1063,6 +1079,22 @@ html[data-theme="light"] .input-shell {
 
 html[data-theme="light"] .input-shell input {
     color: #0F172A;
+}
+
+html[data-theme="light"] #login-email:autofill,
+html[data-theme="light"] #login-password:autofill,
+html[data-theme="light"] #login-email:-webkit-autofill,
+html[data-theme="light"] #login-email:-webkit-autofill:hover,
+html[data-theme="light"] #login-email:-webkit-autofill:focus,
+html[data-theme="light"] #login-email:-webkit-autofill:active,
+html[data-theme="light"] #login-password:-webkit-autofill,
+html[data-theme="light"] #login-password:-webkit-autofill:hover,
+html[data-theme="light"] #login-password:-webkit-autofill:focus,
+html[data-theme="light"] #login-password:-webkit-autofill:active {
+    background-color: #FFFFFF;
+    -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
+    -webkit-text-fill-color: #0F172A;
+    caret-color: #0F172A;
 }
 
 html[data-theme="light"] .input-shell input::placeholder {
