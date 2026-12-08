@@ -714,6 +714,19 @@
     background: #17243A;
 }
 
+.dashboard-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    max-width: 100%;
+}
+
+.dashboard-header-actions .danger-button {
+    margin-top: 0;
+}
+
 .period-toggle {
     display: inline-flex;
     gap: 3px;
