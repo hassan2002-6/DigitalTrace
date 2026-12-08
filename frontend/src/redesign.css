@@ -165,6 +165,28 @@
     font-size: 12px;
 }
 
+@media (max-width: 380px) {
+    .landing-page {
+        min-width: 100vw;
+    }
+
+    .landing-nav {
+        flex-wrap: wrap;
+        row-gap: 12px;
+    }
+
+    .landing-nav nav {
+        flex: 1 1 100%;
+        justify-content: flex-end;
+        gap: 16px;
+    }
+
+    .landing-nav-login,
+    .landing-nav-register {
+        white-space: nowrap;
+    }
+}
+
 /* ---------- Auth pages ---------- */
 .auth-shell {
     min-height: 100vh;
