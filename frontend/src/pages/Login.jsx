@@ -14,10 +14,12 @@ import {
 } from 'lucide-react';
 
 import { loginUser } from '../services/authService';
+import { useAuth } from '../contexts/authContext';
 
 function Login() {
     const navigate = useNavigate();
     const location = useLocation();
+    const { login } = useAuth();
 
     const [formData, setFormData] = useState({
         email: '',
@@ -83,14 +85,8 @@ function Login() {
                 throw new Error('Login response did not contain a token.');
             }
 
-            // "Remember me" chooses persistent vs session storage.
-            const target = remember ? localStorage : sessionStorage;
-            const other = remember ? sessionStorage : localStorage;
-
-            other.removeItem('token');
-            target.setItem('token', response.token);
-
-            navigate('/', { replace: true });
+            login(response.token, remember);
+            navigate('/dashboard', { replace: true });
         } catch (err) {
             setError(
                 err.response?.data?.message ||
@@ -266,7 +262,7 @@ function Login() {
                                 <span>Remember me</span>
                             </label>
 
-                            <span className="auth-helper">Session expires in 1 day</span>
+                            <span className="auth-helper">Auto logout after 15 minutes of inactivity</span>
                         </div>
 
                         <button

@@ -1,5 +1,6 @@
 
 import axios from 'axios';
+import { SESSION_ENDED_EVENT } from '../contexts/authEvents';
 
 const api = axios.create({
     baseURL:
@@ -31,12 +32,9 @@ api.interceptors.response.use(
         const url = error.config?.url || '';
 
         if (status === 401 && !url.includes('/users/login')) {
-            localStorage.removeItem('token');
-            sessionStorage.removeItem('token');
-
-            if (window.location.pathname !== '/login') {
-                window.location.assign('/login');
-            }
+            window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, {
+                detail: { reason: 'expired' }
+            }));
         }
 
         return Promise.reject(error);

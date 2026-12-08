@@ -14,7 +14,7 @@ import { NavLink } from 'react-router-dom';
 const menuItems = [
     {
         name: 'Dashboard',
-        path: '/',
+        path: '/dashboard',
         icon: LayoutDashboard
     },
     {
@@ -69,7 +69,7 @@ function Sidebar() {
                             <NavLink
                                 key={item.path}
                                 to={item.path}
-                                end={item.path === '/'}
+                                end
                                 className={({ isActive }) =>
                                     isActive
                                         ? 'nav-link active'
