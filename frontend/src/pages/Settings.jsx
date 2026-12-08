@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 
 import {
     CheckCircle2,
@@ -13,9 +12,10 @@ import {
 } from 'lucide-react';
 
 import { getUserProfile, updateUserProfile } from '../services/authService';
+import { useAuth } from '../contexts/authContext';
 
 function Settings({ theme, setTheme }) {
-    const navigate = useNavigate();
+    const { logout } = useAuth();
 
     const [profile, setProfile] = useState(null);
     const [name, setName] = useState('');
@@ -83,9 +83,7 @@ function Settings({ theme, setTheme }) {
     };
 
     const handleLogout = () => {
-        localStorage.removeItem('token');
-        sessionStorage.removeItem('token');
-        navigate('/login', { replace: true });
+        logout();
     };
 
     const joinedDate = profile?.created_at

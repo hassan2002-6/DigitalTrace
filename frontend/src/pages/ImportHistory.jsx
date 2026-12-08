@@ -348,7 +348,7 @@ function ImportHistory() {
                             <div><strong>{result.duplicates}</strong><span>Duplicates skipped</span></div>
                         </div>
                         <div className="success-actions">
-                            <Link className="primary-button" to="/">Dashboard</Link>
+                            <Link className="primary-button" to="/dashboard">Dashboard</Link>
                             <Link className="secondary-button" to="/analytics">Analytics</Link>
                             <Link className="secondary-button" to="/history">Browsing History</Link>
                         </div>

@@ -3,6 +3,190 @@
    Loaded after App.css so these rules extend the existing theme.
    ============================================================ */
 
+/* ---------- Public landing page ---------- */
+.landing-page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding: 28px clamp(22px, 6vw, 88px);
+    background:
+        radial-gradient(900px 620px at 12% 8%, rgba(37, 99, 235, 0.22), transparent 62%),
+        radial-gradient(760px 520px at 92% 96%, rgba(124, 58, 237, 0.16), transparent 58%),
+        #0B1220;
+    color: #F8FAFC;
+}
+
+.landing-nav,
+.landing-brand,
+.landing-nav nav,
+.landing-actions,
+.landing-promise,
+.landing-footer {
+    display: flex;
+    align-items: center;
+}
+
+.landing-nav {
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.landing-brand {
+    gap: 11px;
+    color: #F8FAFC;
+    font-size: 19px;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.landing-brand-icon {
+    width: 42px;
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #2563EB, #7C3AED);
+}
+
+.landing-nav nav {
+    gap: 22px;
+}
+
+.landing-nav-login,
+.landing-nav-register,
+.landing-secondary-action {
+    color: #D7E2F2;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.landing-nav-register {
+    padding: 10px 15px;
+    border: 1px solid #334563;
+    border-radius: 9px;
+}
+
+.landing-nav-register:hover,
+.landing-secondary-action:hover {
+    color: #93C5FD;
+}
+
+.landing-hero {
+    width: min(820px, 100%);
+    margin: auto;
+    padding: 80px 0;
+}
+
+.landing-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border: 1px solid rgba(96, 165, 250, 0.28);
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.12);
+    color: #93C5FD;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.landing-hero h1 {
+    max-width: 760px;
+    margin: 24px 0 18px;
+    font-size: clamp(42px, 7vw, 76px);
+    line-height: 1.04;
+    letter-spacing: -0.05em;
+}
+
+.landing-hero h1 span {
+    display: block;
+    background: linear-gradient(100deg, #60A5FA, #A78BFA 65%, #22D3EE);
+    background-clip: text;
+    color: transparent;
+}
+
+.landing-hero > p {
+    max-width: 590px;
+    margin: 0;
+    color: #A8B6CB;
+    font-size: 17px;
+    line-height: 1.8;
+}
+
+.landing-actions {
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 32px;
+}
+
+.landing-primary-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 18px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #2563EB, #4F46E5);
+    box-shadow: 0 12px 30px rgba(37, 99, 235, 0.25);
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.landing-primary-action:hover {
+    filter: brightness(1.1);
+}
+
+.landing-promise {
+    align-items: flex-start;
+    gap: 10px;
+    max-width: 570px;
+    margin-top: 42px;
+    color: #94A3B8;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.landing-promise svg,
+.landing-footer svg {
+    flex: 0 0 auto;
+    color: #60A5FA;
+}
+
+.landing-footer {
+    gap: 8px;
+    color: #8090A7;
+    font-size: 12px;
+}
+
+@media (max-width: 380px) {
+    .landing-page {
+        min-width: 100vw;
+    }
+
+    .landing-nav {
+        flex-wrap: wrap;
+        row-gap: 12px;
+    }
+
+    .landing-nav nav {
+        flex: 1 1 100%;
+        justify-content: flex-end;
+        gap: 16px;
+    }
+
+    .landing-nav-login,
+    .landing-nav-register {
+        white-space: nowrap;
+    }
+}
+
 /* ---------- Auth pages ---------- */
 .auth-shell {
     min-height: 100vh;
@@ -314,6 +498,22 @@
     color: #5B6B82;
 }
 
+#login-email:autofill,
+#login-password:autofill,
+#login-email:-webkit-autofill,
+#login-email:-webkit-autofill:hover,
+#login-email:-webkit-autofill:focus,
+#login-email:-webkit-autofill:active,
+#login-password:-webkit-autofill,
+#login-password:-webkit-autofill:hover,
+#login-password:-webkit-autofill:focus,
+#login-password:-webkit-autofill:active {
+    background-color: #111C30;
+    -webkit-box-shadow: 0 0 0 1000px #111C30 inset;
+    -webkit-text-fill-color: #F8FAFC;
+    caret-color: #F8FAFC;
+}
+
 .input-action {
     display: inline-flex;
     align-items: center;
@@ -512,6 +712,19 @@
     border-color: #3B82F6;
     color: #DBEAFE;
     background: #17243A;
+}
+
+.dashboard-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    max-width: 100%;
+}
+
+.dashboard-header-actions .danger-button {
+    margin-top: 0;
 }
 
 .period-toggle {
@@ -901,6 +1114,22 @@ html[data-theme="light"] .input-shell {
 
 html[data-theme="light"] .input-shell input {
     color: #0F172A;
+}
+
+html[data-theme="light"] #login-email:autofill,
+html[data-theme="light"] #login-password:autofill,
+html[data-theme="light"] #login-email:-webkit-autofill,
+html[data-theme="light"] #login-email:-webkit-autofill:hover,
+html[data-theme="light"] #login-email:-webkit-autofill:focus,
+html[data-theme="light"] #login-email:-webkit-autofill:active,
+html[data-theme="light"] #login-password:-webkit-autofill,
+html[data-theme="light"] #login-password:-webkit-autofill:hover,
+html[data-theme="light"] #login-password:-webkit-autofill:focus,
+html[data-theme="light"] #login-password:-webkit-autofill:active {
+    background-color: #FFFFFF;
+    -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
+    -webkit-text-fill-color: #0F172A;
+    caret-color: #0F172A;
 }
 
 html[data-theme="light"] .input-shell input::placeholder {

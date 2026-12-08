@@ -9,8 +9,11 @@ import {
     FileUp,
     Globe,
     History,
+    LogOut,
     TrendingUp
 } from 'lucide-react';
+
+import { useAuth } from '../contexts/authContext';
 
 import {
     ActivityLineChart,
@@ -52,6 +55,7 @@ function formatVisitTime(value) {
 
 function Dashboard() {
     const { theme } = useOutletContext();
+    const { logout } = useAuth();
 
     const [summary, setSummary] = useState(null);
     const [activity, setActivity] = useState([]);
@@ -195,10 +199,20 @@ function Dashboard() {
                     <p>Combined overview of all team members</p>
                 </div>
 
-                <Link to="/upload" className="header-action">
-                    <FileUp size={16} />
-                    Upload history
-                </Link>
+                <div className="dashboard-header-actions">
+                    <Link to="/upload" className="header-action">
+                        <FileUp size={16} />
+                        Upload history
+                    </Link>
+                    <button
+                        type="button"
+                        className="danger-button"
+                        onClick={logout}
+                    >
+                        <LogOut size={15} />
+                        Log out
+                    </button>
+                </div>
             </div>
 
             <div className="date-filter-panel">
