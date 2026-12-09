@@ -275,7 +275,45 @@ function parseTimestamp(value) {
     }
 
     // ISO 8601 with an explicit timezone: 2026-11-20T09:17:33.000Z
-    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/.test(raw)) {
+    const isoTimezoneMatch = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.(\d+))?(Z|([+-])(\d{2}):?(\d{2}))$/.exec(raw);
+
+    if (isoTimezoneMatch) {
+        const year = Number(isoTimezoneMatch[1]);
+        const month = Number(isoTimezoneMatch[2]);
+        const day = Number(isoTimezoneMatch[3]);
+        const hour = Number(isoTimezoneMatch[4]);
+        const minute = Number(isoTimezoneMatch[5]);
+        const second = Number(isoTimezoneMatch[6] || 0);
+        const fraction = isoTimezoneMatch[7];
+        const offsetHour = Number(isoTimezoneMatch[10] || 0);
+        const offsetMinute = Number(isoTimezoneMatch[11] || 0);
+        const daysInMonth = [
+            31,
+            year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28,
+            31,
+            30,
+            31,
+            30,
+            31,
+            31,
+            30,
+            31,
+            30,
+            31
+        ][month - 1];
+        const isEndOfDay = hour === 24 && minute === 0 && second === 0 &&
+            (!fraction || /^0+$/.test(fraction));
+
+        if (
+            month < 1 || month > 12 ||
+            day < 1 || day > daysInMonth ||
+            hour > 24 || (hour === 24 && !isEndOfDay) ||
+            minute > 59 || second > 59 ||
+            offsetHour > 23 || offsetMinute > 59
+        ) {
+            return null;
+        }
+
         const date = new Date(raw);
 
         return Number.isNaN(date.getTime()) ? null : date;
