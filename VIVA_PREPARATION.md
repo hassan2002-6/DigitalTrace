@@ -126,8 +126,8 @@ const data = await res.json();
 A text format for data. Example response from `/api/analytics/summary`:
 
 ```json
-{ "total_visits": 320, "unique_websites": 25, "total_files": 2,
-  "most_visited_website": { "website_url": "github.com", "total_visits": 33 } }
+{ "total_visits": "320", "unique_websites": 25, "total_files": 2,
+  "most_visited_website": { "website_url": "github.com", "total_visits": "33" } }
 ```
 
 ### 17. How do the charts work?
@@ -257,7 +257,7 @@ The original project used MySQL. PostgreSQL was chosen for Neon hosting, stronge
 Summary query in `backend/routes/analyticsRoutes.js` (team-wide):
 
 ```sql
-SELECT COALESCE(SUM(bh.visit_count), 0)::int AS total_visits,
+SELECT COALESCE(SUM(bh.visit_count), 0) AS total_visits,
        COUNT(DISTINCT bh.domain_id)::int AS unique_websites
 FROM browser_history bh;
 ```
@@ -267,7 +267,7 @@ The API accepts `?period=weekly|monthly`, whitelists the value, maps it to a Pos
 
 ```sql
 SELECT to_char(date_trunc($1::text, bh.visit_time), 'YYYY-MM-DD') AS bucket,
-       SUM(bh.visit_count)::int AS total_visits
+       SUM(bh.visit_count) AS total_visits
 FROM browser_history bh
 GROUP BY 1 ORDER BY 1;
 ```

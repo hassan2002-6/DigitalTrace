@@ -50,6 +50,11 @@ const COLUMN_ALIASES = {
         'name',
         'description'
     ],
+    date: [
+        'date',
+        'visitdate',
+        'historydate'
+    ],
     time: [
         'time',
         'visittime',
@@ -58,7 +63,6 @@ const COLUMN_ALIASES = {
         'lastvisited',
         'visitdatetime',
         'datetime',
-        'date',
         'visitedat'
     ],
     visitCount: [
@@ -106,7 +110,8 @@ function detectColumns(headers) {
     return {
         url: pick(COLUMN_ALIASES.url),
         title: pick(COLUMN_ALIASES.title),
-        time: pick(COLUMN_ALIASES.time),
+        date: pick(COLUMN_ALIASES.date),
+        time: pick(COLUMN_ALIASES.time) || pick(COLUMN_ALIASES.date),
         visitCount: pick(COLUMN_ALIASES.visitCount)
     };
 }
@@ -270,7 +275,45 @@ function parseTimestamp(value) {
     }
 
     // ISO 8601 with an explicit timezone: 2026-11-20T09:17:33.000Z
-    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/.test(raw)) {
+    const isoTimezoneMatch = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.(\d+))?(Z|([+-])(\d{2}):?(\d{2}))$/.exec(raw);
+
+    if (isoTimezoneMatch) {
+        const year = Number(isoTimezoneMatch[1]);
+        const month = Number(isoTimezoneMatch[2]);
+        const day = Number(isoTimezoneMatch[3]);
+        const hour = Number(isoTimezoneMatch[4]);
+        const minute = Number(isoTimezoneMatch[5]);
+        const second = Number(isoTimezoneMatch[6] || 0);
+        const fraction = isoTimezoneMatch[7];
+        const offsetHour = Number(isoTimezoneMatch[10] || 0);
+        const offsetMinute = Number(isoTimezoneMatch[11] || 0);
+        const daysInMonth = [
+            31,
+            year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28,
+            31,
+            30,
+            31,
+            30,
+            31,
+            31,
+            30,
+            31,
+            30,
+            31
+        ][month - 1];
+        const isEndOfDay = hour === 24 && minute === 0 && second === 0 &&
+            (!fraction || /^0+$/.test(fraction));
+
+        if (
+            month < 1 || month > 12 ||
+            day < 1 || day > daysInMonth ||
+            hour > 24 || (hour === 24 && !isEndOfDay) ||
+            minute > 59 || second > 59 ||
+            offsetHour > 23 || offsetMinute > 59
+        ) {
+            return null;
+        }
+
         const date = new Date(raw);
 
         return Number.isNaN(date.getTime()) ? null : date;
@@ -383,6 +426,13 @@ async function parseHistoryCsv(buffer) {
         const url = readCell(row, columns.url);
         const title = readCell(row, columns.title);
         const rawTime = readCell(row, columns.time);
+        const rawDate = columns.date && columns.date !== columns.time
+            ? readCell(row, columns.date)
+            : '';
+
+        const rawTimestamp = rawDate
+            ? `${rawDate} ${rawTime}`
+            : rawTime;
 
         if (!url) {
             errors.push(`Row ${rowNumber}: missing URL.`);
@@ -399,15 +449,15 @@ async function parseHistoryCsv(buffer) {
             return;
         }
 
-        if (!rawTime) {
-            errors.push(`Row ${rowNumber}: missing visit time.`);
+        if (!rawTimestamp.trim()) {
+            errors.push(`Row ${rowNumber}: missing visit date/time.`);
             return;
         }
 
-        const parsedTime = parseTimestamp(rawTime);
+        const parsedTime = parseTimestamp(rawTimestamp);
 
         if (!parsedTime) {
-            errors.push(`Row ${rowNumber}: unrecognized visit time "${rawTime}".`);
+            errors.push(`Row ${rowNumber}: unrecognized visit time "${rawTimestamp}".`);
             return;
         }
 

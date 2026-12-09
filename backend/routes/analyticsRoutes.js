@@ -32,7 +32,7 @@ router.get('/summary', authMiddleware, async (req, res) => {
 
         const totalsResult = await db.query(
             `SELECT
-                COALESCE(SUM(bh.visit_count), 0)::int AS total_visits,
+                COALESCE(SUM(bh.visit_count), 0) AS total_visits,
                 COUNT(DISTINCT bh.domain_id)::int AS unique_websites
              FROM browser_history bh
              WHERE ${where.sql}`,
@@ -46,7 +46,7 @@ router.get('/summary', authMiddleware, async (req, res) => {
         const popularResult = await db.query(
             `SELECT
                 d.hostname AS website_url,
-                COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+                COALESCE(SUM(bh.visit_count), 0) AS total_visits
              FROM browser_history bh
              INNER JOIN domains d ON bh.domain_id = d.id
              WHERE ${where.sql}
@@ -78,7 +78,7 @@ router.get('/categories', authMiddleware, async (req, res) => {
         const result = await db.query(
             `SELECT
                 COALESCE(wc.category_name, 'Uncategorized') AS category_name,
-                COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+                COALESCE(SUM(bh.visit_count), 0) AS total_visits
              FROM browser_history bh
              LEFT JOIN domains d ON bh.domain_id = d.id
              LEFT JOIN website_categories wc ON d.category_id = wc.id
@@ -105,7 +105,7 @@ router.get('/websites', authMiddleware, async (req, res) => {
         const result = await db.query(
             `SELECT
                 d.hostname AS website_url,
-                COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+                COALESCE(SUM(bh.visit_count), 0) AS total_visits
              FROM browser_history bh
              INNER JOIN domains d ON bh.domain_id = d.id
              WHERE ${where.sql}
@@ -133,7 +133,7 @@ router.get('/domains', authMiddleware, async (req, res) => {
                 d.hostname,
                 COALESCE(wc.category_name, 'Uncategorized') AS category_name,
                 COUNT(DISTINCT bh.website_url)::int AS unique_urls,
-                COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+                COALESCE(SUM(bh.visit_count), 0) AS total_visits
              FROM browser_history bh
              INNER JOIN domains d ON bh.domain_id = d.id
              LEFT JOIN website_categories wc ON d.category_id = wc.id
@@ -162,7 +162,7 @@ router.get('/activity', authMiddleware, async (req, res) => {
         const result = await db.query(
             `SELECT
                 to_char(date_trunc($${where.values.length + 1}::text, bh.visit_time), 'YYYY-MM-DD') AS bucket,
-                COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+                COALESCE(SUM(bh.visit_count), 0) AS total_visits
              FROM browser_history bh
              WHERE ${where.sql}
              GROUP BY 1
@@ -190,7 +190,7 @@ router.get('/hourly', authMiddleware, async (req, res) => {
         const result = await db.query(
             `SELECT
                 EXTRACT(HOUR FROM bh.visit_time)::int AS activity_hour,
-                COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+                COALESCE(SUM(bh.visit_count), 0) AS total_visits
              FROM browser_history bh
              WHERE ${where.sql}
              GROUP BY 1
@@ -216,7 +216,7 @@ router.get('/hourly-websites', authMiddleware, async (req, res) => {
             `SELECT
                 EXTRACT(HOUR FROM bh.visit_time)::int AS activity_hour,
                 d.hostname AS website_url,
-                COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+                COALESCE(SUM(bh.visit_count), 0) AS total_visits
              FROM browser_history bh
              INNER JOIN domains d ON bh.domain_id = d.id
              WHERE ${where.sql}

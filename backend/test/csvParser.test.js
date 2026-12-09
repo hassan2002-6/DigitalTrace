@@ -64,6 +64,69 @@ test('parses ISO timestamps with a timezone', () => {
     );
 });
 
+test('rejects invalid dates in timezone-aware ISO timestamps', () => {
+    for (const timestamp of [
+        '2026-02-30T09:00:00Z',
+        '2026-02-30T09:00:00+02:00',
+        '2026-13-10T09:00:00Z',
+        '2026-04-31T09:00:00Z'
+    ]) {
+        assert.equal(parseTimestamp(timestamp), null, timestamp);
+    }
+});
+
+test('rejects invalid time and timezone components in ISO timestamps', () => {
+    for (const timestamp of [
+        '2026-11-20T24:00:01Z',
+        '2026-11-20T24:01:00Z',
+        '2026-11-20T24:00:00.001Z',
+        '2026-11-20T25:00:00Z',
+        '2026-11-20T09:60:00Z',
+        '2026-11-20T09:00:60Z',
+        '2026-11-20T09:00:00+24:00',
+        '2026-11-20T09:00:00+02:60'
+    ]) {
+        assert.equal(parseTimestamp(timestamp), null, timestamp);
+    }
+});
+
+test('accepts valid ISO end-of-day timestamps with timezone offsets', () => {
+    assert.equal(
+        parseTimestamp('2026-11-20T24:00:00Z').toISOString(),
+        '2026-11-21T00:00:00.000Z'
+    );
+    assert.equal(
+        parseTimestamp('2026-11-20T24:00:00+02:00').toISOString(),
+        '2026-11-20T22:00:00.000Z'
+    );
+    assert.equal(
+        parseTimestamp('2026-11-20T24:00:00-05:30').toISOString(),
+        '2026-11-21T05:30:00.000Z'
+    );
+    assert.equal(
+        parseTimestamp('2026-11-20T24:00:00.000Z').toISOString(),
+        '2026-11-21T00:00:00.000Z'
+    );
+});
+
+test('accepts leap days and positive timezone offsets in ISO timestamps', () => {
+    assert.equal(
+        parseTimestamp('2024-02-29T09:00:00Z').toISOString(),
+        '2024-02-29T09:00:00.000Z'
+    );
+    assert.equal(
+        parseTimestamp('2026-11-20T09:17:33+02:00').toISOString(),
+        '2026-11-20T07:17:33.000Z'
+    );
+});
+
+test('accepts negative timezone offsets in ISO timestamps', () => {
+    assert.equal(
+        parseTimestamp('2026-11-20T09:17:33-05:30').toISOString(),
+        '2026-11-20T14:47:33.000Z'
+    );
+});
+
 test('parses Unix seconds and milliseconds', () => {
     assert.equal(
         parseTimestamp('1763716653').toISOString(),
@@ -143,3 +206,17 @@ test('rejects a header-only file', async () => {
         /no data rows/
     );
 });
+
+test('parses browser history CSV with separate date and time columns and extra fields', async () => {
+    const result = await parseHistoryCsv(toBuffer(
+        'order,id,date,time,title,url,visitCount,typedCount,transition\n' +
+        '1,34024,12/08/2026,22:32:35,Thank You,https://example.com/,1,0,link\n'
+    ));
+
+    assert.equal(result.rowCount, 1);
+    assert.equal(result.records[0].websiteUrl, 'https://example.com/');
+    assert.equal(result.records[0].pageTitle, 'Thank You');
+    assert.equal(result.records[0].visitTime, '2026-12-08 22:32:35');
+    assert.equal(result.records[0].visitCount, 1);
+});
+
