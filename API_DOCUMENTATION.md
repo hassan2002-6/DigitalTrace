@@ -26,7 +26,7 @@ A **REST API** exposes resources (users, history, analytics) at URLs and uses HT
 **JavaScript Object Notation** is a text format for structured data:
 
 ```json
-{ "total_visits": 320, "unique_websites": 25 }
+{ "total_visits": "320", "unique_websites": 25 }
 ```
 
 ### What is `fetch()`?
@@ -261,7 +261,7 @@ LIMIT $3 OFFSET $4;
 
 - **Purpose:** list every team member’s uploaded files with import statistics and uploader names.
 - **SQL:** `SELECT uf.*, u.name AS uploader_name, (uf.user_id = $1) AS can_delete FROM uploaded_files uf JOIN users u ON uf.user_id = u.id ORDER BY uf.upload_date DESC;`
-- **Response:** array of upload objects with `uploader_name` and `can_delete`.
+- **Response:** array of upload objects with `uploader_name` and `can_delete`. `visit_count` is a decimal string because the database column is `BIGINT`.
 - **Frontend:** `Upload.jsx` renders the Team uploads table.
 
 ### POST `/history/upload`
@@ -316,6 +316,8 @@ RETURNING visit_count;
 }
 ```
 
+The upload response's `total_visits` is calculated in JavaScript and remains a JSON number; the parser's maximum supported import total is within JavaScript's safe integer range.
+
 Re-uploading the same file returns `imported_records: 0` and `duplicates: 320`.
 
 - **Frontend:** success message shows rows/imported/duplicates; failures show row-level errors from `errors`.
@@ -348,7 +350,7 @@ All analytics accept `startDate` and `endDate` (`YYYY-MM-DD`). They operate on t
 - **SQL:**
 
 ```sql
-SELECT COALESCE(SUM(bh.visit_count), 0)::int AS total_visits,
+SELECT COALESCE(SUM(bh.visit_count), 0) AS total_visits,
        COUNT(DISTINCT bh.domain_id)::int AS unique_websites
 FROM browser_history bh;
 
@@ -356,7 +358,7 @@ SELECT COUNT(*)::int AS total_files
 FROM uploaded_files;
 
 SELECT d.hostname AS website_url,
-       COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+       COALESCE(SUM(bh.visit_count), 0) AS total_visits
 FROM browser_history bh
 JOIN domains d ON bh.domain_id = d.id
 GROUP BY d.hostname
@@ -366,17 +368,19 @@ LIMIT 1;
 
 - **Response:** `{ total_visits, unique_websites, total_files, most_visited_website }`.
 
+Visit aggregates are returned as decimal strings: PostgreSQL `SUM(INTEGER)` produces `BIGINT`, which the `pg` driver returns as a string to preserve precision. Count fields such as `unique_websites` remain numbers.
+
 ### GET `/analytics/categories`
 
 - **Purpose:** doughnut chart of categories.
 - **SQL:** joins `domains` → `website_categories`, groups by category, sums `visit_count`.
-- **Response:** `[{ "category_name": "Technology", "total_visits": 93 }]`.
+- **Response:** `[{ "category_name": "Technology", "total_visits": "93" }]`.
 
 ### GET `/analytics/websites`
 
 - **Purpose:** top-domain bar chart.
 - **SQL:** groups by `d.hostname`, orders by summed visits.
-- **Response:** `[{ "website_url": "github.com", "total_visits": 33 }]`.
+- **Response:** `[{ "website_url": "github.com", "total_visits": "33" }]`.
 
 ### GET `/analytics/domains`
 
@@ -387,7 +391,7 @@ LIMIT 1;
 SELECT d.hostname,
        COALESCE(wc.category_name, 'Uncategorized') AS category_name,
        COUNT(DISTINCT bh.website_url)::int AS unique_urls,
-       COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+       COALESCE(SUM(bh.visit_count), 0) AS total_visits
 FROM browser_history bh
 JOIN domains d ON bh.domain_id = d.id
 LEFT JOIN website_categories wc ON d.category_id = wc.id
@@ -405,19 +409,19 @@ ORDER BY total_visits DESC;
 
 ```sql
 SELECT to_char(date_trunc($1::text, bh.visit_time), 'YYYY-MM-DD') AS bucket,
-       COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+       COALESCE(SUM(bh.visit_count), 0) AS total_visits
 FROM browser_history bh
 GROUP BY 1
 ORDER BY 1;
 ```
 
-- **Response:** `{ "period": "weekly", "buckets": [{ "bucket": "2026-11-09", "total_visits": 134 }] }`.
+- **Response:** `{ "period": "weekly", "buckets": [{ "bucket": "2026-11-09", "total_visits": "134" }] }`.
 
 ### GET `/analytics/hourly`
 
 - **Purpose:** hour-of-day distribution.
 - **SQL:** `EXTRACT(HOUR FROM bh.visit_time)::int`, grouped and ordered.
-- **Response:** `[{ "activity_hour": 0, "total_visits": 3 }]`.
+- **Response:** `[{ "activity_hour": 0, "total_visits": "3" }]`.
 
 ### GET `/analytics/hourly-websites`
 

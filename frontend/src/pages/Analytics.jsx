@@ -25,6 +25,11 @@ import {
     getHourlyWebsiteBreakdown,
     getDomains
 } from '../services/analyticsService';
+import {
+    compareVisitCounts,
+    formatVisitCount,
+    parseVisitCount
+} from '../utils/visitCount';
 
 const PERIODS = [
     { value: 'daily', label: 'Daily' },
@@ -138,19 +143,19 @@ function Analytics() {
     };
 
     const totalVisits = activity.reduce(
-        (total, item) => total + Number(item.total_visits || 0),
-        0
+        (total, item) => total + parseVisitCount(item.total_visits),
+        0n
     );
 
     const mostVisitedWebsite = [...websites].sort(
-        (a, b) => Number(b.total_visits) - Number(a.total_visits)
+        (a, b) => compareVisitCounts(b.total_visits, a.total_visits)
     )[0];
 
     const mostActiveBucket = activity.reduce(
-        (highest, current) =>
-            Number(current.total_visits) > Number(highest?.total_visits || 0)
-                ? current
-                : highest,
+        (highest, current) => !highest ||
+            compareVisitCounts(current.total_visits, highest.total_visits) > 0
+            ? current
+            : highest,
         null
     );
 
@@ -169,7 +174,7 @@ function Analytics() {
     const stats = [
         {
             title: 'Total Visits',
-            value: totalVisits,
+            value: formatVisitCount(totalVisits),
             icon: Activity,
             description: 'Total recorded browsing visits'
         },
@@ -184,7 +189,7 @@ function Analytics() {
             value: mostVisitedWebsite?.website_url || 'No data',
             icon: Trophy,
             description: mostVisitedWebsite
-                ? `${mostVisitedWebsite.total_visits} recorded visits`
+                ? `${formatVisitCount(mostVisitedWebsite.total_visits)} recorded visits`
                 : 'No website visits recorded'
         },
         {
@@ -192,7 +197,7 @@ function Analytics() {
             value: formattedActiveBucket,
             icon: CalendarDays,
             description: mostActiveBucket
-                ? `${mostActiveBucket.total_visits} visits in this period`
+                ? `${formatVisitCount(mostActiveBucket.total_visits)} visits in this period`
                 : 'No activity recorded'
         }
     ];
@@ -455,7 +460,7 @@ function Analytics() {
                                         <td>{domain.unique_urls}</td>
                                         <td>
                                             <span className="domain-visits">
-                                                {domain.total_visits}
+                                                {formatVisitCount(domain.total_visits)}
                                             </span>
                                         </td>
                                     </tr>

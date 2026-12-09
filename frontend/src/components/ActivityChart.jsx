@@ -9,10 +9,15 @@ import {
     ArcElement,
     Tooltip,
     Legend,
-    Filler
+    Filler,
+    Title
 } from 'chart.js';
 
 import { Line, Doughnut, Bar } from 'react-chartjs-2';
+import {
+    formatVisitCount,
+    scaleVisitCountsForChart
+} from '../utils/visitCount';
 
 ChartJS.register(
     CategoryScale,
@@ -23,11 +28,30 @@ ChartJS.register(
     ArcElement,
     Tooltip,
     Legend,
-    Filler
+    Filler,
+    Title
 );
 
+const getChartScaleTitle = (theme, scaleFactor) => ({
+    display: scaleFactor > 1n,
+    text: [
+        `Visit counts divided by ${formatVisitCount(scaleFactor)} for chart display`,
+        'Tooltips show exact visit counts'
+    ],
+    color: theme === 'dark' ? '#CBD5E1' : '#334155',
+    font: {
+        family: 'Inter',
+        size: 11,
+        weight: '500'
+    },
+    padding: {
+        top: 0,
+        bottom: 10
+    }
+});
+
 // Shared chart options based on selected theme
-const getChartOptions = (theme) => {
+const getChartOptions = (theme, scaleFactor = 1n) => {
     const isDark = theme === 'dark';
 
     const textColor = isDark ? '#CBD5E1' : '#334155';
@@ -47,6 +71,7 @@ const getChartOptions = (theme) => {
             duration: 700
         },
         plugins: {
+            title: getChartScaleTitle(theme, scaleFactor),
             legend: {
                 labels: {
                     color: textColor,
@@ -119,6 +144,9 @@ export function ActivityLineChart({
     theme = 'dark',
     period = 'daily'
 }) {
+    const chartValues = scaleVisitCountsForChart(
+        activity.map(item => item.total_visits)
+    );
     const data = {
         labels: activity.map(item => {
             const bucket = item.bucket || item.activity_date;
@@ -152,7 +180,7 @@ export function ActivityLineChart({
         }),
         datasets: [{
             label: 'Website Visits',
-            data: activity.map(item => Number(item.total_visits)),
+            data: chartValues.values,
             borderColor: '#3B82F6',
             backgroundColor: 'rgba(59, 130, 246, 0.15)',
             fill: true,
@@ -167,19 +195,26 @@ export function ActivityLineChart({
     };
 
     const options = {
-        ...getChartOptions(theme),
+        ...getChartOptions(theme, chartValues.scaleFactor),
         plugins: {
-            ...getChartOptions(theme).plugins,
+            ...getChartOptions(theme, chartValues.scaleFactor).plugins,
             legend: {
                 display: false
+            },
+            tooltip: {
+                ...getChartOptions(theme, chartValues.scaleFactor).plugins.tooltip,
+                callbacks: {
+                    label: (context) =>
+                        `Website Visits: ${formatVisitCount(activity[context.dataIndex].total_visits)}`
+                }
             }
         },
         scales: {
-            ...getChartOptions(theme).scales,
+            ...getChartOptions(theme, chartValues.scaleFactor).scales,
             x: {
-                ...getChartOptions(theme).scales.x,
+                ...getChartOptions(theme, chartValues.scaleFactor).scales.x,
                 ticks: {
-                    ...getChartOptions(theme).scales.x.ticks,
+                    ...getChartOptions(theme, chartValues.scaleFactor).scales.x.ticks,
                     maxRotation: 0
                 }
             }
@@ -195,11 +230,14 @@ export function CategoryDoughnutChart({
     theme = 'dark'
 }) {
     const isDark = theme === 'dark';
+    const chartValues = scaleVisitCountsForChart(
+        categories.map(item => item.total_visits)
+    );
 
     const data = {
         labels: categories.map(item => item.category_name),
         datasets: [{
-            data: categories.map(item => Number(item.total_visits)),
+            data: chartValues.values,
             backgroundColor: [
                 '#3B82F6',
                 '#8B5CF6',
@@ -225,6 +263,7 @@ export function CategoryDoughnutChart({
             duration: 700
         },
         plugins: {
+            title: getChartScaleTitle(theme, chartValues.scaleFactor),
             legend: {
                 position: 'bottom',
                 labels: {
@@ -248,7 +287,7 @@ export function CategoryDoughnutChart({
                 cornerRadius: 8,
                 callbacks: {
                     label: (context) => {
-                        return ` ${context.label}: ${context.parsed} visits`;
+                        return ` ${context.label}: ${formatVisitCount(categories[context.dataIndex].total_visits)} visits`;
                     }
                 }
             }
@@ -263,6 +302,9 @@ export function WebsiteBarChart({
     websites = [],
     theme = 'dark'
 }) {
+    const chartValues = scaleVisitCountsForChart(
+        websites.map(item => item.total_visits)
+    );
     const data = {
         labels: websites.map(item => {
             try {
@@ -274,7 +316,7 @@ export function WebsiteBarChart({
         }),
         datasets: [{
             label: 'Visits',
-            data: websites.map(item => Number(item.total_visits)),
+            data: chartValues.values,
             backgroundColor: '#3B82F6',
             hoverBackgroundColor: '#60A5FA',
             borderRadius: 6,
@@ -285,27 +327,27 @@ export function WebsiteBarChart({
     };
 
     const options = {
-        ...getChartOptions(theme),
+        ...getChartOptions(theme, chartValues.scaleFactor),
         plugins: {
-            ...getChartOptions(theme).plugins,
+            ...getChartOptions(theme, chartValues.scaleFactor).plugins,
             legend: {
                 display: false
             },
             tooltip: {
-                ...getChartOptions(theme).plugins.tooltip,
+                ...getChartOptions(theme, chartValues.scaleFactor).plugins.tooltip,
                 callbacks: {
                     label: (context) => {
-                        return ` ${context.parsed.y} visits`;
+                        return ` ${formatVisitCount(websites[context.dataIndex].total_visits)} visits`;
                     }
                 }
             }
         },
         scales: {
-            ...getChartOptions(theme).scales,
+            ...getChartOptions(theme, chartValues.scaleFactor).scales,
             x: {
-                ...getChartOptions(theme).scales.x,
+                ...getChartOptions(theme, chartValues.scaleFactor).scales.x,
                 ticks: {
-                    ...getChartOptions(theme).scales.x.ticks,
+                    ...getChartOptions(theme, chartValues.scaleFactor).scales.x.ticks,
                     maxRotation: 0,
                     minRotation: 0
                 }
@@ -322,6 +364,9 @@ export function HourlyBarChart({
     hourlyWebsites = [],
     theme = 'dark'
 }) {
+    const chartValues = scaleVisitCountsForChart(
+        hourly.map(item => item.total_visits)
+    );
     const data = {
         labels: hourly.map(item => {
             const hour = Number(item.activity_hour);
@@ -334,7 +379,7 @@ export function HourlyBarChart({
         }),
         datasets: [{
             label: 'Total Visits',
-            data: hourly.map(item => Number(item.total_visits)),
+            data: chartValues.values,
             backgroundColor: '#2563EB',
             hoverBackgroundColor: '#60A5FA',
             borderRadius: 6,
@@ -345,20 +390,20 @@ export function HourlyBarChart({
     };
 
     const options = {
-        ...getChartOptions(theme),
+        ...getChartOptions(theme, chartValues.scaleFactor),
         plugins: {
-            ...getChartOptions(theme).plugins,
+            ...getChartOptions(theme, chartValues.scaleFactor).plugins,
             legend: {
                 display: false
             },
             tooltip: {
-                ...getChartOptions(theme).plugins.tooltip,
+                ...getChartOptions(theme, chartValues.scaleFactor).plugins.tooltip,
                 callbacks: {
                     title: (context) => {
                         return `Time: ${context[0].label}`;
                     },
                     label: (context) => {
-                        return `Total Visits: ${context.parsed.y}`;
+                        return `Total Visits: ${formatVisitCount(hourly[context.dataIndex].total_visits)}`;
                     },
                     afterBody: (context) => {
                         const selectedHour = Number(
@@ -387,7 +432,7 @@ export function HourlyBarChart({
                                     // Keep original URL if invalid.
                                 }
 
-                                return `${websiteName}: ${item.total_visits} visits`;
+                                return `${websiteName}: ${formatVisitCount(item.total_visits)} visits`;
                             })
                         ];
                     }
@@ -395,11 +440,11 @@ export function HourlyBarChart({
             }
         },
         scales: {
-            ...getChartOptions(theme).scales,
+            ...getChartOptions(theme, chartValues.scaleFactor).scales,
             x: {
-                ...getChartOptions(theme).scales.x,
+                ...getChartOptions(theme, chartValues.scaleFactor).scales.x,
                 ticks: {
-                    ...getChartOptions(theme).scales.x.ticks,
+                    ...getChartOptions(theme, chartValues.scaleFactor).scales.x.ticks,
                     maxRotation: 0,
                     autoSkip: true,
                     maxTicksLimit: 12

@@ -80,8 +80,10 @@ A domain is created on first sight. `ON CONFLICT (hostname) DO UPDATE SET catego
 | `upload_date` | `TIMESTAMPTZ` | Default `NOW()` |
 | `status` | `VARCHAR(20)` | `Processing`, `Completed` or `No new records` |
 | `row_count` | `INTEGER` | Rows in the file |
-| `visit_count` | `INTEGER` | Visits actually inserted |
+| `visit_count` | `BIGINT` | Visits actually inserted |
 | `duplicate_count` | `INTEGER` | Rows skipped as duplicates |
+
+PostgreSQL `SUM(INTEGER)` returns `BIGINT`. The `pg` driver returns `BIGINT` values as decimal strings so large counts are not rounded by JavaScript.
 
 ### `browser_history`
 
@@ -157,7 +159,7 @@ The count query uses the same `WHERE` clauses so pagination totals match the row
 ### Summary
 
 ```sql
-SELECT COALESCE(SUM(bh.visit_count), 0)::int AS total_visits,
+SELECT COALESCE(SUM(bh.visit_count), 0) AS total_visits,
        COUNT(DISTINCT bh.domain_id)::int AS unique_websites
 FROM browser_history bh;
 ```
@@ -166,7 +168,7 @@ FROM browser_history bh;
 
 ```sql
 SELECT to_char(date_trunc($1::text, bh.visit_time), 'YYYY-MM-DD') AS bucket,
-       COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+       COALESCE(SUM(bh.visit_count), 0) AS total_visits
 FROM browser_history bh
 GROUP BY 1
 ORDER BY 1;
@@ -178,7 +180,7 @@ ORDER BY 1;
 
 ```sql
 SELECT EXTRACT(HOUR FROM bh.visit_time)::int AS activity_hour,
-       COALESCE(SUM(bh.visit_count), 0)::int AS total_visits
+       COALESCE(SUM(bh.visit_count), 0) AS total_visits
 FROM browser_history bh
 GROUP BY 1
 ORDER BY 1;

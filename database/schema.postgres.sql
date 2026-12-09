@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS uploaded_files (
     upload_date     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     status          VARCHAR(20)  NOT NULL DEFAULT 'Completed',
     row_count       INTEGER      NOT NULL DEFAULT 0,
-    visit_count     INTEGER      NOT NULL DEFAULT 0,
+    visit_count     BIGINT       NOT NULL DEFAULT 0,
     duplicate_count INTEGER      NOT NULL DEFAULT 0
 );
 
