@@ -304,7 +304,7 @@ function ImportHistory() {
 
                         <div className="csv-format-note">
                             <strong>Required headers</strong>
-                            <p><code>URL</code> and <code>Visit Time</code>. <code>Title</code> and <code>Visit Count</code> are optional.</p>
+                            <p><code>URL</code> and either <code>Visit Time</code> or both <code>Date</code> and <code>Time</code>. <code>Title</code> and <code>Visit Count</code> are optional.</p>
                         </div>
 
                         <div className="privacy-callout">

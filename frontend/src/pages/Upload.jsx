@@ -32,7 +32,7 @@ function Upload() {
         } catch (err) {
             setUploadsError(
                 err.response?.data?.message ||
-                'Unable to load team uploads.'
+                'Unable to load your uploads.'
             );
         } finally {
             setUploadsLoading(false);
@@ -52,7 +52,7 @@ function Upload() {
                 if (!cancelled) {
                     setUploadsError(
                         err.response?.data?.message ||
-                        'Unable to load team uploads.'
+                        'Unable to load your uploads.'
                     );
                 }
             })
@@ -171,7 +171,7 @@ function Upload() {
                 <div>
                     <h1>Upload Browser History</h1>
                     <p>
-                        Add a CSV to the shared team dashboard.
+                        Add a CSV to your browsing dashboard.
                     </p>
                 </div>
             </div>
@@ -272,8 +272,8 @@ function Upload() {
                     <ShieldCheck size={19} />
 
                     <span>
-                        Uploads are visible to every registered team member.
-                        Login accounts remain separate.
+                        Your uploads and browsing records are associated with
+                        your account and visible only to you.
                     </span>
                 </div>
             </section>
@@ -281,8 +281,8 @@ function Upload() {
             <section className="dashboard-panel team-uploads">
                 <div className="panel-header">
                     <div>
-                        <h2>Team uploads</h2>
-                        <p>CSV files imported by every member</p>
+                        <h2>Your uploads</h2>
+                        <p>CSV files you have imported</p>
                     </div>
 
                     <span className="panel-badge">
@@ -292,18 +292,17 @@ function Upload() {
                 </div>
 
                 {uploadsLoading ? (
-                    <p>Loading team uploads...</p>
+                    <p>Loading your uploads...</p>
                 ) : uploadsError ? (
                     <div className="error-message">{uploadsError}</div>
                 ) : uploads.length === 0 ? (
-                    <p>No team uploads yet.</p>
+                    <p>No uploads yet.</p>
                 ) : (
                     <div className="domain-table-wrap">
                         <table className="domain-table uploads-table">
                             <thead>
                                 <tr>
                                     <th>File</th>
-                                    <th>Uploaded by</th>
                                     <th>Date</th>
                                     <th>Rows</th>
                                     <th>Visits</th>
@@ -317,7 +316,6 @@ function Upload() {
                                         <td>
                                             <strong>{file.file_name}</strong>
                                         </td>
-                                        <td>{file.uploader_name || 'Unknown member'}</td>
                                         <td>{formatUploadDate(file.upload_date)}</td>
                                         <td>{file.row_count}</td>
                                         <td>

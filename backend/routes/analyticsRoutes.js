@@ -16,12 +16,12 @@ function getPeriod(value) {
     return PERIODS.has(value) ? value : 'daily';
 }
 
-function whereFor(req, startIndex = 1) {
-    const { conditions, values } = buildDateFilter(req.query, startIndex);
+function whereFor(req) {
+    const { conditions, values } = buildDateFilter(req.query, 2);
 
     return {
-        sql: conditions.length ? conditions.join(' AND ') : 'TRUE',
-        values
+        sql: ['bh.user_id = $1', ...conditions].join(' AND '),
+        values: [req.user.id, ...values]
     };
 }
 
@@ -40,7 +40,8 @@ router.get('/summary', authMiddleware, async (req, res) => {
         );
 
         const filesResult = await db.query(
-            'SELECT COUNT(*)::int AS total_files FROM uploaded_files'
+            'SELECT COUNT(*)::int AS total_files FROM uploaded_files WHERE user_id = $1',
+            [req.user.id]
         );
 
         const popularResult = await db.query(
@@ -257,9 +258,10 @@ router.get('/recent', authMiddleware, async (req, res) => {
              INNER JOIN users u ON uf.user_id = u.id
              LEFT JOIN domains d ON bh.domain_id = d.id
              LEFT JOIN website_categories wc ON d.category_id = wc.id
+             WHERE bh.user_id = $1 AND uf.user_id = $1
              ORDER BY bh.visit_time DESC, bh.id DESC
-             LIMIT $1`,
-            [limit]
+             LIMIT $2`,
+            [req.user.id, limit]
         );
 
         res.json(result.rows);

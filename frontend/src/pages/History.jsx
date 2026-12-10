@@ -156,7 +156,7 @@ function HistoryPage() {
             <div className="page-header">
                 <div>
                     <h1>Browsing History</h1>
-                    <p>Combined history from every team member.</p>
+                    <p>Your browsing history.</p>
                 </div>
             </div>
 
@@ -274,7 +274,6 @@ function HistoryPage() {
                                     <tr>
                                         <th>Website</th>
                                         <th>Page Title</th>
-                                        <th>Uploaded By</th>
                                         <th>Category</th>
                                         <th>Visit Date &amp; Time</th>
                                     </tr>
@@ -306,12 +305,6 @@ function HistoryPage() {
                                                     title={item.page_title || ''}
                                                 >
                                                     {item.page_title || 'Untitled page'}
-                                                </span>
-                                            </td>
-
-                                            <td>
-                                                <span className="history-uploader">
-                                                    {item.uploader_name || 'Unknown member'}
                                                 </span>
                                             </td>
 

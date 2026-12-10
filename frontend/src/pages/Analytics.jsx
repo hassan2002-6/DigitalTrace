@@ -182,7 +182,7 @@ function Analytics() {
             title: 'Unique Domains',
             value: domains.length,
             icon: Globe,
-            description: 'Distinct domains across the team'
+            description: 'Distinct domains in your browsing history'
         },
         {
             title: 'Most Visited Website',
@@ -208,7 +208,7 @@ function Analytics() {
             <div className="page-header">
                 <div>
                     <h1>Analytics</h1>
-                    <p>Combined browsing patterns from all team members</p>
+                    <p>Your browsing patterns</p>
                 </div>
 
                 <div className="period-toggle" role="group" aria-label="Analytics period">
