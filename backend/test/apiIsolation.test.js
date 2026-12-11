@@ -100,6 +100,7 @@ const categoryFixtures = [
 function createFakeDatabase() {
     const calls = [];
     let state;
+    let nextQueryError = null;
 
     function reset() {
         state = {
@@ -111,12 +112,22 @@ function createFakeDatabase() {
                 ['beta.example', 902],
                 ['private-b.example', 903]
             ]),
+            domainCategories: new Map([
+                ['alpha.example', 1],
+                ['beta.example', 3],
+                ['private-b.example', 2]
+            ]),
             nextUploadId: 3001,
             nextHistoryId: 3001,
             nextDomainId: 9901,
             deletedUploadIds: []
         };
+        nextQueryError = null;
         calls.length = 0;
+    }
+
+    function setNextQueryError(error) {
+        nextQueryError = error;
     }
 
     function record(sql, values, source) {
@@ -174,16 +185,31 @@ function createFakeDatabase() {
 
         const searchMatch = /\bbh\.website_url\s+ILIKE\s+\$(\d+)/i.exec(sql);
         if (searchMatch) {
-            const search = String(values[Number(searchMatch[1]) - 1])
-                .replace(/^%|%$/g, '')
-                .toLowerCase();
+            const pattern = String(values[Number(searchMatch[1]) - 1]);
+            let regexSource = '^';
+
+            for (let index = 0; index < pattern.length; index += 1) {
+                const character = pattern[index];
+
+                if (character === '!' && index + 1 < pattern.length) {
+                    index += 1;
+                    regexSource += pattern[index].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                } else if (character === '%') {
+                    regexSource += '.*';
+                } else if (character === '_') {
+                    regexSource += '.';
+                } else {
+                    regexSource += character.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                }
+            }
+
+            const searchRegex = new RegExp(`${regexSource}$`, 'i');
             rows = rows.filter((row) =>
-                row.website_url.toLowerCase().includes(search) ||
-                (row.page_title || '').toLowerCase().includes(search) ||
-                row.hostname.toLowerCase().includes(search)
+                searchRegex.test(String(row.website_url || '')) ||
+                searchRegex.test(String(row.page_title || '')) ||
+                searchRegex.test(String(row.hostname || ''))
             );
         }
-
         return rows;
     }
 
@@ -219,6 +245,11 @@ function createFakeDatabase() {
 
     function query(sql, values = []) {
         record(sql, values, 'pool.query');
+        if (nextQueryError) {
+            const error = nextQueryError;
+            nextQueryError = null;
+            return Promise.reject(error);
+        }
         const normalizedSql = String(sql).replace(/\s+/g, ' ').trim();
 
         if (/FROM browser_history bh/i.test(normalizedSql)) {
@@ -484,11 +515,44 @@ function createFakeDatabase() {
                 }
 
                 if (/^INSERT INTO domains\b/i.test(normalizedSql)) {
-                    const hostname = values[0];
-                    if (!state.domains.has(hostname)) {
-                        state.domains.set(hostname, state.nextDomainId++);
+                    const insertedRows = [];
+                    if (values.length === 1) {
+                        const hostname = values[0];
+                        if (!state.domains.has(hostname)) {
+                            state.domains.set(hostname, state.nextDomainId++);
+                            state.domainCategories.set(hostname, null);
+                        }
+                        insertedRows.push({ id: state.domains.get(hostname), hostname });
+                    } else {
+                        assert.equal(values.length % 2, 0, 'Domain insert values length must be even (pairs of hostname, category_id)');
+                        const batchHostnames = new Set();
+
+                        // Validate the complete batch before changing fake database state.
+                        for (let offset = 0; offset < values.length; offset += 2) {
+                            const hostname = values[offset];
+                            assert.ok(
+                                !batchHostnames.has(hostname),
+                                `PostgreSQL cardinality violation: ON CONFLICT DO UPDATE cannot affect the same row multiple times in a single statement (duplicate hostname: ${hostname})`
+                            );
+                            batchHostnames.add(hostname);
+                        }
+
+                        for (let offset = 0; offset < values.length; offset += 2) {
+                            const hostname = values[offset];
+                            const categoryId = values[offset + 1];
+                            if (!state.domains.has(hostname)) {
+                                state.domains.set(hostname, state.nextDomainId++);
+                                state.domainCategories.set(hostname, categoryId);
+                            } else {
+                                const current = state.domainCategories.get(hostname);
+                                if (current === null || current === undefined) {
+                                    state.domainCategories.set(hostname, categoryId);
+                                }
+                            }
+                            insertedRows.push({ id: state.domains.get(hostname), hostname });
+                        }
                     }
-                    return result([{ id: state.domains.get(hostname) }]);
+                    return result(insertedRows);
                 }
 
                 if (/^INSERT INTO browser_history\b/i.test(normalizedSql)) {
@@ -610,6 +674,7 @@ function createFakeDatabase() {
         calls,
         state: () => state,
         reset,
+        setNextQueryError,
         query,
         connect
     };
@@ -799,7 +864,7 @@ test('all eight analytics endpoints isolate both authenticated users', async (t)
                     !JSON.stringify(body).includes(
                         user.id === 101 ? 'private-b.example' : 'alpha.example'
                     ),
-                    'Response must not include the other user’s browsing data'
+                    'Response must not include the other userÃ¢â‚¬â„¢s browsing data'
                 );
 
                 if (endpoint === '/summary') {
@@ -836,6 +901,82 @@ test('all eight analytics endpoints isolate both authenticated users', async (t)
     }
 });
 
+test('history search treats LIKE special characters literally and remains user-scoped', async () => {
+    const cases = [
+        { term: '%', expectedPattern: '%!%%' },
+        { term: '_', expectedPattern: '%!_%' },
+        { term: '!', expectedPattern: '%!!%' },
+        { term: '\\', expectedPattern: '%\\%' }
+    ];
+
+    for (let caseIndex = 0; caseIndex < cases.length; caseIndex += 1) {
+        const { term, expectedPattern } = cases[caseIndex];
+        fakeDb.reset();
+
+        const ownerRow = {
+            id: 9100 + caseIndex,
+            upload_id: 1001,
+            user_id: 101,
+            domain_id: 990 + caseIndex,
+            website_url: `https://owner.example/special-${caseIndex}`,
+            page_title: `Literal ${term} search marker`,
+            visit_time: '2025-04-12 10:00:00',
+            visit_count: 1,
+            hostname: 'owner.example',
+            category_name: 'Technology'
+        };
+
+        const otherUserRow = {
+            ...ownerRow,
+            id: 9200 + caseIndex,
+            upload_id: 2002,
+            user_id: 202,
+            domain_id: 1090 + caseIndex,
+            website_url: `https://private.example/special-${caseIndex}`,
+            page_title: `Literal ${term} search marker`,
+            hostname: 'private.example'
+        };
+
+        fakeDb.state().history.push(ownerRow, otherUserRow);
+
+        const start = fakeDb.calls.length;
+        const response = await requestApi(
+            `/api/history?userId=202&search=${encodeURIComponent(term)}`,
+            { user: TEST_USERS[0] }
+        );
+        const body = await response.json();
+        const calls = fakeDb.calls.slice(start);
+
+        assert.equal(response.status, 200, `Search for ${JSON.stringify(term)} should succeed`);
+        assert.equal(body.pagination.total, 1);
+        assert.equal(body.records.length, 1);
+        assert.equal(body.records[0].id, ownerRow.id);
+        assert.ok(!Object.prototype.hasOwnProperty.call(body.records[0], 'user_id'));
+
+        const countCall = calls.find((call) =>
+            /SELECT COUNT\(\*\)::int AS total/i.test(call.sql)
+        );
+        const recordsCall = calls.find((call) =>
+            /LIMIT \$\d+ OFFSET \$\d+/i.test(call.sql)
+        );
+
+        assert.ok(countCall, 'Expected a history count query');
+        assert.ok(recordsCall, 'Expected a history records query');
+
+        assertHistoryCallsBelongTo(TEST_USERS[0], calls);
+
+        assert.equal(countCall.values[1], expectedPattern);
+        assert.equal(recordsCall.values[1], expectedPattern);
+
+        for (const call of [countCall, recordsCall]) {
+            assert.equal(
+                (call.sql.match(/ESCAPE '!'/g) || []).length,
+                3,
+                'All three ILIKE expressions must use the explicit escape character'
+            );
+        }
+    }
+});
 test('history count, search, dates and pagination use only the JWT owner', async () => {
     for (const user of TEST_USERS) {
         fakeDb.reset();
@@ -887,7 +1028,7 @@ test('history count, search, dates and pagination use only the JWT owner', async
     }
 });
 
-test('upload listing returns only the authenticated user’s files', async () => {
+test('upload listing returns only the authenticated userÃ¢â‚¬â„¢s files', async () => {
     for (const user of TEST_USERS) {
         fakeDb.reset();
         const other = otherUser(user);
@@ -1069,4 +1210,274 @@ test('fake database interception is active and the pg tripwire remains clear', (
         ),
         false
     );
+});
+
+test('GET /api/history separates 400 date validation errors from 500 database failures', async (t) => {
+    const user = TEST_USERS[0];
+    const invalidCases = [
+        {
+            name: 'invalid startDate returns 400',
+            query: '?startDate=2026-02-30',
+            expectedMessage: 'Invalid start date. Use YYYY-MM-DD'
+        },
+        {
+            name: 'invalid endDate returns 400',
+            query: '?endDate=not-a-date',
+            expectedMessage: 'Invalid end date. Use YYYY-MM-DD'
+        },
+        {
+            name: 'startDate later than endDate returns 400',
+            query: '?startDate=2025-04-12&endDate=2025-04-10',
+            expectedMessage: 'Start date cannot be after end date'
+        }
+    ];
+
+    for (const testCase of invalidCases) {
+        await t.test(testCase.name, async () => {
+            fakeDb.reset();
+            const response = await requestApi(`/api/history${testCase.query}`, { user });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.equal(body.message, testCase.expectedMessage);
+            assert.equal(fakeDb.calls.length, 0);
+        });
+    }
+
+    await t.test('simulated database failure returns 500 without leaking DB details', async () => {
+        fakeDb.reset();
+        const rawDbMessage = 'FATAL: password authentication failed for user "neon_internal" at 10.0.0.99:5432';
+        fakeDb.setNextQueryError(new Error(rawDbMessage));
+
+        const response = await requestApi('/api/history?startDate=2025-04-10', { user });
+        const body = await response.json();
+
+        assert.equal(response.status, 500);
+        assert.deepEqual(body, { message: 'Error fetching browser history' });
+        assert.equal(JSON.stringify(body).includes('neon_internal'), false);
+        assert.equal(JSON.stringify(body).includes('FATAL'), false);
+        assert.equal(fakeDb.calls.length, 1);
+    });
+});
+
+test('analytics endpoints separate 400 date validation errors from 500 database failures', async (t) => {
+    const user = TEST_USERS[0];
+    const dateFilteredEndpoints = [
+        { path: '/summary', errorMessage: 'Error fetching dashboard summary' },
+        { path: '/categories', errorMessage: 'Error fetching category analytics' },
+        { path: '/websites', errorMessage: 'Error fetching website analytics' },
+        { path: '/domains', errorMessage: 'Error fetching domain analytics' },
+        { path: '/activity', errorMessage: 'Error fetching browsing activity' },
+        { path: '/hourly', errorMessage: 'Error fetching hourly activity' },
+        { path: '/hourly-websites', errorMessage: 'Error fetching hourly website analytics' }
+    ];
+
+    const invalidCases = [
+        {
+            label: 'invalid startDate',
+            query: '?startDate=2026-02-30',
+            expectedMessage: 'Invalid start date. Use YYYY-MM-DD'
+        },
+        {
+            label: 'invalid endDate',
+            query: '?endDate=2026-13-01',
+            expectedMessage: 'Invalid end date. Use YYYY-MM-DD'
+        },
+        {
+            label: 'startDate later than endDate',
+            query: '?startDate=2025-04-12&endDate=2025-04-10',
+            expectedMessage: 'Start date cannot be after end date'
+        }
+    ];
+
+    for (const endpoint of dateFilteredEndpoints) {
+        for (const testCase of invalidCases) {
+            await t.test(`${endpoint.path} ${testCase.label} returns 400`, async () => {
+                fakeDb.reset();
+                const response = await requestApi(`/api/analytics${endpoint.path}${testCase.query}`, { user });
+                const body = await response.json();
+
+                assert.equal(response.status, 400);
+                assert.equal(body.message, testCase.expectedMessage);
+                assert.equal(fakeDb.calls.length, 0);
+            });
+        }
+
+        await t.test(`${endpoint.path} database failure returns 500 without leaking DB details`, async () => {
+            fakeDb.reset();
+            const rawDbMessage = 'relation "browser_history" permission denied on internal_host_5432';
+            fakeDb.setNextQueryError(new Error(rawDbMessage));
+
+            const response = await requestApi(`/api/analytics${endpoint.path}?startDate=2025-04-10`, { user });
+            const body = await response.json();
+
+            assert.equal(response.status, 500);
+            assert.deepEqual(body, { message: endpoint.errorMessage });
+            assert.equal(JSON.stringify(body).includes('browser_history'), false);
+            assert.equal(JSON.stringify(body).includes('internal_host_5432'), false);
+            assert.equal(fakeDb.calls.length, 1);
+        });
+    }
+
+    await t.test('/recent database failure returns 500 without leaking DB details', async () => {
+        fakeDb.reset();
+        fakeDb.setNextQueryError(new Error('ECONNREFUSED 10.0.0.42:5432'));
+
+        const response = await requestApi('/api/analytics/recent?limit=5', { user });
+        const body = await response.json();
+
+        assert.equal(response.status, 500);
+        assert.deepEqual(body, { message: 'Error fetching recent activity' });
+        assert.equal(JSON.stringify(body).includes('ECONNREFUSED'), false);
+        assert.equal(JSON.stringify(body).includes('5432'), false);
+        assert.equal(fakeDb.calls.length, 1);
+    });
+});
+
+test('fake database domain category and batching behavior matches PostgreSQL COALESCE', async () => {
+    fakeDb.reset();
+    const client = await fakeDb.connect();
+
+    // 1. New hostname must store its incoming category
+    const res1 = await client.query(
+        'INSERT INTO domains (hostname, category_id) VALUES ($1, $2) RETURNING id, hostname',
+        ['new.example', 5]
+    );
+    assert.equal(res1.rows.length, 1);
+    assert.equal(res1.rows[0].hostname, 'new.example');
+    assert.equal(fakeDb.state().domainCategories.get('new.example'), 5);
+    const newId = res1.rows[0].id;
+
+    // 2. Existing non-null category must remain unchanged (alpha.example is 1 from reset)
+    const res2 = await client.query(
+        'INSERT INTO domains (hostname, category_id) VALUES ($1, $2) RETURNING id, hostname',
+        ['alpha.example', 8]
+    );
+    assert.equal(res2.rows[0].id, 901);
+    assert.equal(fakeDb.state().domainCategories.get('alpha.example'), 1, 'Existing non-null category must be preserved');
+
+    // 3. Existing null category must be filled by incoming category
+    fakeDb.state().domains.set('null.example', 999);
+    fakeDb.state().domainCategories.set('null.example', null);
+
+    await client.query(
+        'INSERT INTO domains (hostname, category_id) VALUES ($1, $2) RETURNING id, hostname',
+        ['null.example', 3]
+    );
+    assert.equal(fakeDb.state().domainCategories.get('null.example'), 3, 'Existing null category must be filled');
+
+    // 4. Batching with UNIQUE hostnames and order preservation
+    const res4 = await client.query(
+        'INSERT INTO domains (hostname, category_id) VALUES ($1, $2), ($3, $4) RETURNING id, hostname',
+        ['batch1.example', 2, 'batch2.example', 4]
+    );
+    assert.equal(res4.rows.length, 2);
+    assert.equal(res4.rows[0].hostname, 'batch1.example');
+    assert.equal(res4.rows[1].hostname, 'batch2.example');
+    assert.notEqual(res4.rows[0].id, res4.rows[1].id);
+
+    assert.equal(fakeDb.state().domainCategories.get('batch1.example'), 2);
+    assert.equal(fakeDb.state().domainCategories.get('batch2.example'), 4);
+
+    // 5. Returned rows must preserve correct hostname-to-domain-ID mapping
+    for (const row of res4.rows) {
+        assert.equal(fakeDb.state().domains.get(row.hostname), row.id);
+    }
+
+    // 6. Fake database must reject duplicate hostnames atomically.
+    const domainCountBeforeDuplicate = fakeDb.state().domains.size;
+    const nextDomainIdBeforeDuplicate = fakeDb.state().nextDomainId;
+
+    await assert.rejects(
+        client.query(
+            'INSERT INTO domains (hostname, category_id) VALUES ($1, $2), ($3, $4)',
+            ['dup.example', 1, 'dup.example', 2]
+        ),
+        /PostgreSQL cardinality violation/
+    );
+
+    assert.equal(fakeDb.state().domains.size, domainCountBeforeDuplicate);
+    assert.equal(fakeDb.state().nextDomainId, nextDomainIdBeforeDuplicate);
+    assert.equal(fakeDb.state().domains.has('dup.example'), false);
+});
+
+
+test('upload route splits more than 1000 unique hostnames into multiple domain INSERT batches', async () => {
+    fakeDb.reset();
+    const user = TEST_USERS[0];
+
+    const rows = ['URL,Title,Visit Time'];
+    for (let i = 0; i < 1001; i++) {
+        rows.push(`https://host${i}.example/page,Page ${i},2025-05-01 10:00:00`);
+    }
+
+    const form = new FormData();
+    form.append('file', new Blob([rows.join('\n')], { type: 'text/csv' }), 'chunked.csv');
+    form.append('userId', String(user.id));
+
+    const start = fakeDb.calls.length;
+    const response = await requestApi('/api/history/upload', {
+        user,
+        method: 'POST',
+        body: form
+    });
+
+    assert.equal(response.status, 201);
+
+    const domainInserts = fakeDb.calls
+        .slice(start)
+        .filter(call => /^INSERT INTO domains\b/i.test(call.sql));
+
+    assert.equal(domainInserts.length, 2, '1,001 unique hostnames must produce exactly two domain INSERT batches');
+
+    const batchSizes = domainInserts.map(call => call.values.length / 2);
+    assert.deepEqual(batchSizes, [1000, 1]);
+
+    const allHostnames = domainInserts.flatMap(call =>
+        call.values.filter((value, index) => index % 2 === 0)
+    );
+
+    assert.equal(allHostnames.length, 1001);
+    assert.equal(new Set(allHostnames).size, 1001);
+    assert.ok(allHostnames.includes('host0.example'));
+    assert.ok(allHostnames.includes('host1000.example'));
+});
+test('upload route deduplicates repeated CSV hostnames before domain INSERT', async () => {
+    fakeDb.reset();
+    const user = TEST_USERS[0];
+
+    // CSV with two different URLs but same hostname
+    const csv = [
+        'URL,Title,Visit Time',
+        'https://dedup.example/page1,Page 1,2025-05-01 10:00:00',
+        'https://dedup.example/page2,Page 2,2025-05-01 11:00:00'
+    ].join('\n');
+
+    const form = new FormData();
+    form.append('file', new Blob([csv], { type: 'text/csv' }), 'dedup.csv');
+    form.append('userId', String(user.id));
+
+    const start = fakeDb.calls.length;
+    const response = await requestApi('/api/history/upload', {
+        user,
+        method: 'POST',
+        body: form
+    });
+
+    assert.equal(response.status, 201);
+
+    const calls = fakeDb.calls.slice(start);
+    const domainInserts = calls.filter(c => /^INSERT INTO domains\b/i.test(c.sql));
+    assert.ok(domainInserts.length > 0, 'Upload must execute at least one domain INSERT');
+
+    // Verify that the hostname 'dedup.example' appears only once in the domain INSERT values
+    for (const call of domainInserts) {
+        const hostnames = [];
+        for (let i = 0; i < call.values.length; i += 2) {
+            hostnames.push(call.values[i]);
+        }
+        const unique = new Set(hostnames);
+        assert.equal(hostnames.length, unique.size, 'The domain INSERT must contain only unique hostnames');
+        assert.ok(unique.has('dedup.example'));
+    }
 });

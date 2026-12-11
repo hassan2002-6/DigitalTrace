@@ -24,7 +24,6 @@ function Login() {
         password: ''
     });
 
-    const [remember, setRemember] = useState(true);
     const [showPassword, setShowPassword] = useState(false);
     const [fieldErrors, setFieldErrors] = useState({});
     const [error, setError] = useState('');
@@ -83,12 +82,8 @@ function Login() {
                 throw new Error('Login response did not contain a token.');
             }
 
-            // "Remember me" chooses persistent vs session storage.
-            const target = remember ? localStorage : sessionStorage;
-            const other = remember ? sessionStorage : localStorage;
-
-            other.removeItem('token');
-            target.setItem('token', response.token);
+            localStorage.removeItem('token');
+            sessionStorage.setItem('token', response.token);
 
             navigate('/', { replace: true });
         } catch (err) {
@@ -257,14 +252,6 @@ function Login() {
                         </div>
 
                         <div className="auth-row">
-                            <label className="checkbox-label">
-                                <input
-                                    type="checkbox"
-                                    checked={remember}
-                                    onChange={(event) => setRemember(event.target.checked)}
-                                />
-                                <span>Remember me</span>
-                            </label>
 
                             <span className="auth-helper">Session expires in 1 day</span>
                         </div>

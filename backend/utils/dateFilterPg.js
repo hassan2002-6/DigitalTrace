@@ -1,3 +1,11 @@
+class DateValidationError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = 'DateValidationError';
+        this.statusCode = 400;
+    }
+}
+
 /**
  * PostgreSQL date-range filters for the browser_history table.
  * Returns SQL fragments using positional parameters ($1, $2, ...).
@@ -30,15 +38,15 @@ function buildDateFilter(query, startIndex = 2) {
     }
 
     if (startDate && !isValidDate(startDate)) {
-        throw new Error('Invalid start date. Use YYYY-MM-DD');
+        throw new DateValidationError('Invalid start date. Use YYYY-MM-DD');
     }
 
     if (endDate && !isValidDate(endDate)) {
-        throw new Error('Invalid end date. Use YYYY-MM-DD');
+        throw new DateValidationError('Invalid end date. Use YYYY-MM-DD');
     }
 
     if (startDate && endDate && startDate > endDate) {
-        throw new Error('Start date cannot be after end date');
+        throw new DateValidationError('Start date cannot be after end date');
     }
 
     const conditions = [];
@@ -59,4 +67,4 @@ function buildDateFilter(query, startIndex = 2) {
     return { conditions, values };
 }
 
-module.exports = { buildDateFilter, isValidDate };
+module.exports = { buildDateFilter, isValidDate, DateValidationError };

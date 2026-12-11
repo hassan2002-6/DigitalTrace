@@ -11,7 +11,51 @@ const historyRoutes = require('./routes/historyRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const db = require('./config/db');
 
+const TRUST_PROXY_SUBNETS = new Set(['loopback', 'linklocal', 'uniquelocal']);
+
+/**
+ * Resolves Express's "trust proxy" setting safely for express-rate-limit v8.
+ * Rejects boolean true (which bypasses IP rate-limiting validation) and
+ * invalid strings. Provisional single-hop default on Vercel (VERCEL=1) has
+ * not been live-verified and can be overridden via TRUST_PROXY.
+ */
+function resolveTrustProxy(rawValue, isVercel = process.env.VERCEL === '1') {
+    if (rawValue === undefined || rawValue.trim() === '') {
+        return isVercel ? 1 : false;
+    }
+
+    const normalized = rawValue.trim().toLowerCase();
+
+    if (normalized === 'false' || normalized === '0') {
+        return false;
+    }
+
+    if (normalized === 'true') {
+        throw new Error(
+            'Invalid TRUST_PROXY value "true": use a positive integer hop count, "false", "0", or loopback/linklocal/uniquelocal.'
+        );
+    }
+
+    if (/^[1-9]\d*$/.test(normalized)) {
+        const hops = Number.parseInt(normalized, 10);
+
+        if (Number.isSafeInteger(hops) && hops > 0) {
+            return hops;
+        }
+    }
+
+    if (TRUST_PROXY_SUBNETS.has(normalized)) {
+        return normalized;
+    }
+
+    throw new Error(
+        `Invalid TRUST_PROXY value: expected "false", "0", a positive integer, or loopback/linklocal/uniquelocal.`
+    );
+}
+
 const app = express();
+
+app.set('trust proxy', resolveTrustProxy(process.env.TRUST_PROXY));
 
 // Allow requests from the React frontend. CLIENT_ORIGIN accepts a
 // comma-separated list so localhost and deployed URLs can coexist.

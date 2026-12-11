@@ -11,9 +11,19 @@ function authMiddleware(req, res, next) {
     }
 
     const token = authHeader.split(' ')[1];
+    const jwtSecret = process.env.JWT_SECRET;
+
+    if (typeof jwtSecret !== 'string' || !jwtSecret.trim()) {
+        console.error('Auth configuration error: JWT_SECRET is missing or empty');
+        return res.status(500).json({
+            message: 'Authentication service error'
+        });
+    }
 
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, jwtSecret, {
+            algorithms: ['HS256']
+        });
 
         req.user = decoded;
 

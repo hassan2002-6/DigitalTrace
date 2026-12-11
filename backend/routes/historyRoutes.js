@@ -6,7 +6,7 @@ const upload = require('../middleware/uploadMiddleware');
 const authMiddleware = require('../middleware/authMiddleware');
 const getWebsiteCategory = require('../services/categoryService');
 const { parseHistoryCsv, CsvValidationError } = require('../services/csvParser');
-const { buildDateFilter } = require('../utils/dateFilterPg');
+const { buildDateFilter, DateValidationError } = require('../utils/dateFilterPg');
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
@@ -42,9 +42,10 @@ router.get('/', authMiddleware, async (req, res) => {
         if (search) {
             const index = queryValues.length + 1;
             where.push(
-                `(bh.website_url ILIKE $${index} OR bh.page_title ILIKE $${index} OR d.hostname ILIKE $${index})`
+                `(bh.website_url ILIKE $${index} ESCAPE '!' OR bh.page_title ILIKE $${index} ESCAPE '!' OR d.hostname ILIKE $${index} ESCAPE '!')`
             );
-            queryValues.push(`%${search}%`);
+            const escapedSearch = search.replace(/[!%_]/g, '!$&');
+            queryValues.push(`%${escapedSearch}%`);
         }
 
         const whereSql = where.length ? where.join(' AND ') : 'TRUE';
@@ -91,8 +92,16 @@ router.get('/', authMiddleware, async (req, res) => {
         });
 
     } catch (error) {
-        res.status(400).json({
-            message: error.message || 'Error fetching browser history'
+        if (error instanceof DateValidationError) {
+            return res.status(400).json({
+                message: error.message
+            });
+        }
+
+        console.error('History fetch error:', error.message);
+
+        res.status(500).json({
+            message: 'Error fetching browser history'
         });
     }
 });
@@ -217,32 +226,60 @@ router.post(
 
                 const uploadId = fileResult.rows[0].id;
 
-                const domainCache = new Map();
+                const uniqueHostnamesMap = new Map();
+
+                for (const record of records) {
+                    const hostname = getHostname(record.websiteUrl);
+                    if (hostname && !uniqueHostnamesMap.has(hostname)) {
+                        const categoryName = getWebsiteCategory(record.websiteUrl);
+                        const categoryId = categoryMap.get(categoryName) || null;
+                        uniqueHostnamesMap.set(hostname, categoryId);
+                    }
+                }
+
+                const uniqueHostnamesList = Array.from(uniqueHostnamesMap.entries()).map(([hostname, categoryId]) => ({
+                    hostname,
+                    categoryId
+                }));
+
+                const domainMap = new Map();
+                const DOMAIN_CHUNK_SIZE = 1000;
+
+                for (let start = 0; start < uniqueHostnamesList.length; start += DOMAIN_CHUNK_SIZE) {
+                    const chunk = uniqueHostnamesList.slice(start, start + DOMAIN_CHUNK_SIZE);
+                    const placeholders = [];
+                    const values = [];
+
+                    chunk.forEach((item, index) => {
+                        const base = index * 2;
+                        placeholders.push(`($${base + 1}, $${base + 2})`);
+                        values.push(item.hostname, item.categoryId);
+                    });
+
+                    if (placeholders.length > 0) {
+                        const domainResult = await client.query(
+                            `INSERT INTO domains (hostname, category_id)
+                             VALUES ${placeholders.join(', ')}
+                             ON CONFLICT (hostname)
+                             DO UPDATE SET category_id = COALESCE(domains.category_id, EXCLUDED.category_id)
+                             RETURNING id, hostname`,
+                            values
+                        );
+
+                        for (const row of domainResult.rows) {
+                            domainMap.set(row.hostname, row.id);
+                        }
+                    }
+                }
+
                 const prepared = [];
 
                 for (const record of records) {
                     const hostname = getHostname(record.websiteUrl);
                     let domainId = null;
 
-                    if (hostname) {
-                        if (domainCache.has(hostname)) {
-                            domainId = domainCache.get(hostname);
-                        } else {
-                            const categoryName = getWebsiteCategory(record.websiteUrl);
-                            const categoryId = categoryMap.get(categoryName) || null;
-
-                            const domainResult = await client.query(
-                                `INSERT INTO domains (hostname, category_id)
-                                 VALUES ($1, $2)
-                                 ON CONFLICT (hostname)
-                                 DO UPDATE SET category_id = COALESCE(domains.category_id, EXCLUDED.category_id)
-                                 RETURNING id`,
-                                [hostname, categoryId]
-                            );
-
-                            domainId = domainResult.rows[0].id;
-                            domainCache.set(hostname, domainId);
-                        }
+                    if (hostname && domainMap.has(hostname)) {
+                        domainId = domainMap.get(hostname);
                     }
 
                     prepared.push({

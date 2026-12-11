@@ -149,13 +149,26 @@ router.post('/login', loginLimiter, async (req, res) => {
             });
         }
 
+        const jwtSecret = process.env.JWT_SECRET;
+
+        if (typeof jwtSecret !== 'string' || !jwtSecret.trim()) {
+            console.error('Login configuration error: JWT_SECRET is missing or empty');
+
+            return res.status(500).json({
+                message: 'Error logging in'
+            });
+        }
+
         const token = jwt.sign(
             {
                 id: user.id,
                 email: user.email
             },
-            process.env.JWT_SECRET,
-            { expiresIn: '1d' }
+            jwtSecret,
+            {
+                expiresIn: '1d',
+                algorithm: 'HS256'
+            }
         );
 
         res.json({

@@ -132,7 +132,6 @@ function ImportHistory() {
         setStep((current) => Math.max(current - 1, 0));
     };
 
-    const browserName = browser === 'edge' ? 'Microsoft Edge' : 'Google Chrome';
     const storeName = browser === 'edge' ? 'Microsoft Edge Add-ons' : 'Chrome Web Store';
 
     return (
@@ -310,8 +309,8 @@ function ImportHistory() {
                         <div className="privacy-callout">
                             <ShieldCheck size={20} />
                             <div>
-                                <strong>Team visibility</strong>
-                                <p>Browsing history uploaded to DigitalTrace is visible to registered team members. Upload only history you are comfortable sharing.</p>
+                                <strong>Private to your account</strong>
+                                <p>Your uploads and browsing records are associated with your account and visible only to you.</p>
                             </div>
                         </div>
 

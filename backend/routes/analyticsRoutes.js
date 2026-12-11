@@ -3,7 +3,7 @@ const router = express.Router();
 
 const db = require('../config/db');
 const authMiddleware = require('../middleware/authMiddleware');
-const { buildDateFilter } = require('../utils/dateFilterPg');
+const { buildDateFilter, DateValidationError } = require('../utils/dateFilterPg');
 
 const PERIODS = new Set(['daily', 'weekly', 'monthly']);
 const PERIOD_UNITS = {
@@ -23,6 +23,20 @@ function whereFor(req) {
         sql: ['bh.user_id = $1', ...conditions].join(' AND '),
         values: [req.user.id, ...values]
     };
+}
+
+function handleAnalyticsError(res, error, context, fallbackMessage) {
+    if (error instanceof DateValidationError) {
+        return res.status(400).json({
+            message: error.message
+        });
+    }
+
+    console.error(`${context}:`, error.message);
+
+    return res.status(500).json({
+        message: fallbackMessage
+    });
 }
 
 // Get dashboard summary
@@ -65,9 +79,12 @@ router.get('/summary', authMiddleware, async (req, res) => {
         });
 
     } catch (error) {
-        res.status(400).json({
-            message: error.message || 'Error fetching dashboard summary'
-        });
+        handleAnalyticsError(
+            res,
+            error,
+            'Dashboard summary error',
+            'Error fetching dashboard summary'
+        );
     }
 });
 
@@ -92,9 +109,12 @@ router.get('/categories', authMiddleware, async (req, res) => {
         res.json(result.rows);
 
     } catch (error) {
-        res.status(400).json({
-            message: error.message || 'Error fetching category analytics'
-        });
+        handleAnalyticsError(
+            res,
+            error,
+            'Category analytics error',
+            'Error fetching category analytics'
+        );
     }
 });
 
@@ -118,9 +138,12 @@ router.get('/websites', authMiddleware, async (req, res) => {
         res.json(result.rows);
 
     } catch (error) {
-        res.status(400).json({
-            message: error.message || 'Error fetching website analytics'
-        });
+        handleAnalyticsError(
+            res,
+            error,
+            'Website analytics error',
+            'Error fetching website analytics'
+        );
     }
 });
 
@@ -147,9 +170,12 @@ router.get('/domains', authMiddleware, async (req, res) => {
         res.json(result.rows);
 
     } catch (error) {
-        res.status(400).json({
-            message: error.message || 'Error fetching domain analytics'
-        });
+        handleAnalyticsError(
+            res,
+            error,
+            'Domain analytics error',
+            'Error fetching domain analytics'
+        );
     }
 });
 
@@ -177,9 +203,12 @@ router.get('/activity', authMiddleware, async (req, res) => {
         });
 
     } catch (error) {
-        res.status(400).json({
-            message: error.message || 'Error fetching browsing activity'
-        });
+        handleAnalyticsError(
+            res,
+            error,
+            'Browsing activity error',
+            'Error fetching browsing activity'
+        );
     }
 });
 
@@ -202,9 +231,12 @@ router.get('/hourly', authMiddleware, async (req, res) => {
         res.json(result.rows);
 
     } catch (error) {
-        res.status(400).json({
-            message: error.message || 'Error fetching hourly activity'
-        });
+        handleAnalyticsError(
+            res,
+            error,
+            'Hourly activity error',
+            'Error fetching hourly activity'
+        );
     }
 });
 
@@ -229,9 +261,12 @@ router.get('/hourly-websites', authMiddleware, async (req, res) => {
         res.json(result.rows);
 
     } catch (error) {
-        res.status(400).json({
-            message: error.message || 'Error fetching hourly website analytics'
-        });
+        handleAnalyticsError(
+            res,
+            error,
+            'Hourly website analytics error',
+            'Error fetching hourly website analytics'
+        );
     }
 });
 
